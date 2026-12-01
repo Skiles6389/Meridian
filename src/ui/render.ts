@@ -730,7 +730,8 @@ function battle(app: AppState): string {
     const def = getCard(combat.hand[app.armed].id);
     const cost = cardCost(run, def);
     const playable = combat.outcome === "fight" && combat.energy >= cost;
-    preview = `<div class="card-preview" style="--pw:${layout.pw}px">
+    // The whole panel plays the card, hint and all: in landscape with a full hand it lies over the card it is showing.
+    preview = `<div class="card-preview" data-act="preview-play" data-arg="${app.armed}" style="--pw:${layout.pw}px">
       ${cardFace(def, { cost, tag: "button", cls: playable ? "playable" : "unplayable", attrs: `data-act="preview-play" data-arg="${app.armed}"` })}
       <p class="preview-hint">${previewHint(run, app.armed, playable, app.targetUid)}</p>
     </div>`;

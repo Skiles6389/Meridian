@@ -85,6 +85,33 @@ test.describe("on a phone, held upright", () => {
   });
 });
 
+test.describe("on a phone, held sideways", () => {
+  test.use(screenUse(LANDSCAPE, 1));
+
+  test("with a full hand, tapping the lifted card again plays it even where the big copy lies over it", async ({ page }, info) => {
+    const pilot = new Pilot(page, info, { warp: 20, touch: true, webgl: false });
+    await pilot.open(table(["immelmann", "gunBurst", "gunBurst", "snapTurn", "sidewinder", "clusterDrop", "gunBurst", "snapTurn", "gunBurst"]));
+    await pilot.resume();
+    await pilot.press('.hand .slot[data-slot="0"] .card');
+    await expect(page.locator('.hand .slot[data-slot="0"].armed')).toBeVisible();
+    await page.waitForTimeout(300);
+    const boxes = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const card = box('.hand .slot[data-slot="0"] .card');
+      const panel = box(".card-preview");
+      return { card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom }, panel: { left: panel.left, right: panel.right, top: panel.top, bottom: panel.bottom } };
+    });
+    const overlap = boxes.panel.bottom > boxes.card.top + 6 && boxes.panel.right > boxes.card.left + 6;
+    expect(overlap, "this hand is wide enough for the big copy to reach the lifted card").toBe(true);
+    // Tap the lifted card where the panel (its hint line, not the big card itself) is on top of it.
+    const x = (Math.max(boxes.card.left, boxes.panel.left) + Math.min(boxes.card.right, boxes.panel.right)) / 2;
+    const y = boxes.panel.bottom - 4;
+    await pilot.step({ t: "play", index: 0, target: null }, () => page.touchscreen.tap(x, y));
+    expect(pilot.problems).toEqual([]);
+    expect(pilot.errors).toEqual([]);
+  });
+});
+
 test.describe("with a mouse and keyboard", () => {
   test.use(screenUse(DESKTOP));
 
