@@ -7,6 +7,7 @@ import {
   fallPose,
   landingSpot,
   MIDAIR_CHANCE,
+  paintedShare,
   pickDemise,
   pieceArea,
   pieceCentre,
@@ -120,6 +121,43 @@ describe("wreckage", () => {
     }
     expect(wreckPieces(false).every((piece) => piece.view === "rear")).toBe(true);
     expect(wreckPieces(true).some((piece) => piece.view === "side")).toBe(true);
+  });
+});
+
+describe("which pieces are worth throwing", () => {
+  /** A 48 by 24 painting that is opaque inside a centred ellipse, like a jet seen from behind. */
+  const cols = 48;
+  const rows = 24;
+  const ellipse = new Uint8ClampedArray(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = ((c + 0.5) / cols - 0.5) / 0.48;
+      const y = ((r + 0.5) / rows - 0.5) / 0.3;
+      ellipse[r * cols + c] = x * x + y * y <= 1 ? 255 : 0;
+    }
+  }
+
+  it("is worked out from the painting's coarse opacity, with no canvas to read back", () => {
+    const whole: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    // The ellipse covers pi * 0.48 * 0.3 of its box.
+    expect(paintedShare(ellipse, cols, rows, whole)).toBeCloseTo(Math.PI * 0.48 * 0.3, 1);
+    expect(paintedShare(new Uint8ClampedArray(cols * rows), cols, rows, whole)).toBe(0);
+    expect(paintedShare(new Uint8ClampedArray(cols * rows).fill(255), cols, rows, whole)).toBe(1);
+  });
+
+  it("drops a piece cut from an empty corner and keeps one cut from the airframe", () => {
+    const corner: [number, number][] = [[0, 0], [0.12, 0], [0.12, 0.15], [0, 0.15]];
+    const middle: [number, number][] = [[0.4, 0.3], [0.6, 0.3], [0.6, 0.7], [0.4, 0.7]];
+    expect(paintedShare(ellipse, cols, rows, corner)).toBeLessThan(5 / 144);
+    expect(paintedShare(ellipse, cols, rows, middle)).toBe(1);
+    // Paint outside the cut does not count, even inside the cut's bounding box.
+    const sliver: [number, number][] = [[0, 0], [1, 0], [1, 0.02], [0.02, 0.02], [0.02, 1], [0, 1]];
+    expect(paintedShare(new Uint8ClampedArray(cols * rows).fill(255), cols, rows, sliver)).toBeLessThan(0.1);
+  });
+
+  it("keeps every piece of a jet that fills its sprite", () => {
+    const full = new Uint8ClampedArray(cols * rows).fill(255);
+    for (const piece of [...REAR_PIECES, ...SIDE_PIECES]) expect(paintedShare(full, cols, rows, piece.outline), piece.name).toBeGreaterThan(5 / 144);
   });
 });
 

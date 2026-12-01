@@ -13,7 +13,7 @@
 
 import { sfx } from "../audio";
 import { PLAYER } from "../game/combat";
-import { demiseLength, demisePlan, explosionAt, fallPose, landingSpot, pickDemise, pieceCentre, wreckPieces, type Cause, type Demise, type DemisePlan, type Landing } from "./crashplan";
+import { demiseLength, demisePlan, explosionAt, fallPose, landingSpot, paintedShare, pickDemise, pieceCentre, wreckPieces, type Cause, type Demise, type DemisePlan, type Landing } from "./crashplan";
 import { groundSurface, groundTrack, horizonY, type GroundPoint } from "./flight";
 import { addEffect, fitCanvas } from "./gfx";
 import { center, easeOut, lerp, rectOf, reduced, rnd, spriteEl, unitEl, wait, type Pt } from "./geo";
@@ -220,6 +220,10 @@ interface Skin {
   /** Size on screen in CSS pixels. */
   w: number;
   h: number;
+  /** Where the painting has paint: a coarse grid of its opacity, `cols` wide. Null when it could not be read. */
+  paint: Uint8ClampedArray | null;
+  cols: number;
+  rows: number;
 }
 
 interface Snap {
@@ -270,7 +274,32 @@ function skin(img: HTMLImageElement | null | undefined, w: number, aspect: numbe
   b.globalCompositeOperation = "source-atop";
   b.fillStyle = "rgba(16, 11, 9, 0.66)";
   b.fillRect(0, 0, px, py);
-  return { art, burnt, w, h: w / aspect };
+  const cols = 48;
+  const rows = Math.max(4, Math.round(cols / aspect));
+  return { art, burnt, w, h: w / aspect, paint: opacity(img, cols, rows, dw / px, dh / py, flip), cols, rows };
+}
+
+/**
+ * Reads where a painting is opaque, on a small grid. The painting is drawn straight into a tiny canvas kept in
+ * memory, so nothing has to be read back from the graphics card: reading the full-size copy, or the pieces cut
+ * from it, stalls the page for a moment on every kill.
+ */
+function opacity(img: HTMLImageElement, cols: number, rows: number, fw: number, fh: number, flip: boolean): Uint8ClampedArray | null {
+  try {
+    const probe = sheet(cols, rows).getContext("2d", { willReadFrequently: true });
+    if (!probe) return null;
+    if (flip) {
+      probe.translate(cols, 0);
+      probe.scale(-1, 1);
+    }
+    probe.drawImage(img, ((1 - fw) / 2) * cols, ((1 - fh) / 2) * rows, fw * cols, fh * rows);
+    const data = probe.getImageData(0, 0, cols, rows).data;
+    const out = new Uint8ClampedArray(cols * rows);
+    for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3];
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 /** Copies a unit as it is on screen now, and its profile for the parts that read better from the side. */
@@ -288,19 +317,9 @@ function snapshot(who: number): Snap | null {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, seen, side };
 }
 
-/** Whether a cut-out has any airframe in it, or only the empty corner of the sprite's box. */
-function hasPaint(art: HTMLCanvasElement): boolean {
-  try {
-    const probe = sheet(12, 12).getContext("2d", { willReadFrequently: true });
-    if (!probe) return true;
-    probe.drawImage(art, 0, 0, 12, 12);
-    const data = probe.getImageData(0, 0, 12, 12).data;
-    let n = 0;
-    for (let i = 3; i < data.length; i += 4) if (data[i] > 48) n += 1;
-    return n >= 5;
-  } catch {
-    return true;
-  }
+/** Whether a piece cut along `outline` has any airframe in it, or only the empty corner of the sprite's box. */
+function hasPaint(from: Skin, outline: [number, number][]): boolean {
+  return !from.paint || paintedShare(from.paint, from.cols, from.rows, outline) >= 5 / 144;
 }
 
 interface Chunk {
@@ -334,6 +353,7 @@ function cut(snap: Snap): Chunk[] {
     const y0 = Math.min(...ys);
     const bw = Math.max(...xs) - x0;
     const bh = Math.max(...ys) - y0;
+    if (!hasPaint(from, piece.outline)) continue;
     const art = sheet(bw * px + 4, bh * py + 4);
     const c = art.getContext("2d");
     if (!c) continue;
@@ -355,7 +375,6 @@ function cut(snap: Snap): Chunk[] {
     c.strokeStyle = INK;
     c.lineWidth = Math.max(1.4, px * 0.006);
     c.stroke();
-    if (!hasPaint(art)) continue;
     const [cx, cy] = pieceCentre(piece.outline);
     // The profile's parts start bunched at the middle of the jet, where the fireball hides the join.
     const tight = piece.view === "side" ? 0.4 : 1;

@@ -174,6 +174,39 @@ export function pieceArea(outline: [number, number][]): number {
   return Math.abs(sum) / 2;
 }
 
+/**
+ * How much of a piece's bounding box holds paint, 0 to 1. `opacity` is the painting's alpha on a grid
+ * `cols` by `rows`, and `outline` is in fractions of the painting. Worked out from the grid alone, so
+ * deciding which pieces are worth throwing never reads pixels back from a canvas.
+ */
+export function paintedShare(opacity: ArrayLike<number>, cols: number, rows: number, outline: [number, number][]): number {
+  const xs = outline.map((p) => p[0]);
+  const ys = outline.map((p) => p[1]);
+  const c0 = Math.max(0, Math.floor(Math.min(...xs) * cols));
+  const c1 = Math.min(cols, Math.ceil(Math.max(...xs) * cols));
+  const r0 = Math.max(0, Math.floor(Math.min(...ys) * rows));
+  const r1 = Math.min(rows, Math.ceil(Math.max(...ys) * rows));
+  const cells = (c1 - c0) * (r1 - r0);
+  if (cells <= 0) return 0;
+  let painted = 0;
+  for (let r = r0; r < r1; r++) {
+    for (let c = c0; c < c1; c++) {
+      if (opacity[r * cols + c] > 48 && inside(outline, (c + 0.5) / cols, (r + 0.5) / rows)) painted += 1;
+    }
+  }
+  return painted / cells;
+}
+
+function inside(outline: [number, number][], x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [xi, yi] = outline[i];
+    const [xj, yj] = outline[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
 /** The middle of a piece: where it is thrown from, and the point it spins about. */
 export function pieceCentre(outline: [number, number][]): [number, number] {
   let x = 0;
