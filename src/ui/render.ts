@@ -432,19 +432,41 @@ const COASTS: Record<number, string> = {
   3: "M -10 300 C 120 260 220 330 360 290 S 600 250 760 300 M -10 700 C 160 660 260 740 420 700 S 640 650 800 700",
 };
 
+/**
+ * Moves the plots of one row apart until each is at least `gap` from the next, keeping them between
+ * `lo` and `hi`. Plots that already have room stay where they are.
+ */
+export function spaced(xs: number[], gap: number, lo: number, hi: number): number[] {
+  const order = xs.map((_, index) => index).sort((a, b) => xs[a] - xs[b]);
+  const out = [...xs];
+  const room = Math.min(gap, order.length > 1 ? (hi - lo) / (order.length - 1) : gap);
+  for (let k = 0; k < order.length; k++) out[order[k]] = Math.max(out[order[k]], k ? out[order[k - 1]] + room : lo);
+  for (let k = order.length - 1; k >= 0; k--) out[order[k]] = Math.min(out[order[k]], k < order.length - 1 ? out[order[k + 1]] - room : hi);
+  return out;
+}
+
 function mapScreen(app: AppState): string {
   const run = app.run!;
   const { w: vw } = safeViewport();
   const compact = viewport().w <= 720;
-  const width = Math.round(Math.min(760, vw - (compact ? 16 : 320)));
+  // The legend hangs beside the chart only on a window wide enough to show it.
+  const beside = compact ? 16 : viewport().w > 900 ? 320 : 32;
+  const width = Math.round(Math.min(760, vw - beside));
   const rowGap = compact ? 128 : 146;
   const top = compact ? 150 : 170;
   const height = top + (run.map.rows - 1) * rowGap + (compact ? 150 : 150);
   const pad = compact ? 34 : 70;
+  // Two plots in one row never touch: a stamp and a thumb's width between their middles.
+  const across = new Map<string, number>();
+  for (let row = 0; row < run.map.rows; row++) {
+    const inRow = run.map.nodes.filter((node) => node.row === row && node.type !== "boss");
+    const xs = inRow.map((node) => pad + ((node.col + 0.5) / 7) * (width - pad * 2) + jitter(node.id, 1, compact ? 8 : 16));
+    spaced(xs, isCompact() ? 58 : 70, pad, width - pad).forEach((x, index) => across.set(inRow[index].id, x));
+  }
   const pos = (node: MapNode) => {
     if (node.type === "boss") return { x: width / 2, y: top - 40 };
     return {
-      x: pad + ((node.col + 0.5) / 7) * (width - pad * 2) + jitter(node.id, 1, compact ? 8 : 16),
+      x: across.get(node.id) ?? width / 2,
       y: top + (run.map.rows - 1 - node.row) * rowGap + jitter(node.id, 2, 14),
     };
   };
