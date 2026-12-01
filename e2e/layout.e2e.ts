@@ -254,8 +254,12 @@ async function show(page: Page, url: string, scene: Scene, touch: boolean, safe:
     await page.waitForTimeout(250);
   }
   await page.waitForFunction(() => !document.documentElement.hasAttribute("data-busy"));
-  // Let entrances finish: cards dealt, plots popping in, the boss banner.
+  // Let entrances finish: cards dealt, plots popping in, the boss banner. A headless browser under load can
+  // stop drawing frames for a while, which holds every entrance on its first, see-through frame; so as well
+  // as giving them time, wait until each one has really played out (asking is what keeps the frames coming).
   await page.waitForTimeout(1600);
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.effect?.getComputedTiming().iterations === Infinity || animation.playState === "finished" || animation.playState === "idle"), undefined, { timeout: 15_000 });
+  await page.waitForTimeout(150);
 }
 
 for (const screen of [PORTRAIT, TALL, LANDSCAPE, DESKTOP]) {
