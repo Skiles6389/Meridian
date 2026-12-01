@@ -40,7 +40,7 @@ const pct = (run: RunState) => run.hp / run.maxHp;
 
 /* ------------------------------------------------------------------ fights */
 
-interface Action {
+export interface Action {
   index: number;
   target: number | null;
 }
@@ -134,7 +134,7 @@ interface Node {
  * Beam search over one turn's plays. A play that draws cards ends the line, scored with a
  * flat bonus per card drawn, so the bot never plans around cards it has not seen yet.
  */
-function planTurn(run: RunState, w: Weights, beam: number): Action[] {
+export function planTurn(run: RunState, w: Weights, beam: number): Action[] {
   const root = scratchCopy(run);
   let best: Node = { state: root, seq: [], score: evaluate(root, w, 0), open: true };
   let frontier: Node[] = [best];
@@ -215,7 +215,7 @@ function smartFight(run: RunState, meta: Meta, w: Weights, beam: number) {
 
 /* ------------------------------------------------------------- run choices */
 
-function worstCard(run: RunState): number | null {
+export function worstCard(run: RunState): number | null {
   if (run.deck.length <= 5) return null;
   const burden = run.deck.find((card) => getCard(card.id).type === "burden");
   if (burden) return burden.uid;
@@ -236,7 +236,7 @@ function deckNeeds(run: RunState) {
 }
 
 /** Rating of a card for this particular deck, or -Infinity if it should not be added. */
-function fitScore(run: RunState, id: string): number {
+export function fitScore(run: RunState, id: string): number {
   const def = getCard(id);
   let score = cardRating(id);
   const needs = deckNeeds(run);
@@ -250,7 +250,7 @@ function fitScore(run: RunState, id: string): number {
   return score;
 }
 
-function smartPick(run: RunState, offered: string[]): string | null {
+export function smartPick(run: RunState, offered: string[]): string | null {
   let best: string | null = null;
   let bestScore = -Infinity;
   for (const id of offered) {
@@ -275,7 +275,7 @@ const EXPECTED_HIT: Record<number, { battle: number; elite: number; boss: number
 };
 
 /** Scores every path to the boss with a crude HP and gold projection and steps onto the best one. */
-function smartNode(run: RunState): MapNode {
+export function smartNode(run: RunState): MapNode {
   const options = reachable(run);
   if (options.length === 1) return options[0];
   const hits = EXPECTED_HIT[run.act];
@@ -341,7 +341,7 @@ function greedyNode(run: RunState): MapNode {
   return find("battle") ?? find("shop") ?? find("mystery") ?? find("gamble") ?? find("boss") ?? find("elite") ?? options[0];
 }
 
-function eventPreference(run: RunState, smart: boolean): string[] {
+export function eventPreference(run: RunState, smart: boolean): string[] {
   const id = run.event!.id;
   const hp = pct(run);
   const low = hp < 0.5;
@@ -399,7 +399,7 @@ function eventPreference(run: RunState, smart: boolean): string[] {
   }
 }
 
-function firstAvailable(run: RunState, order: string[]): string {
+export function firstAvailable(run: RunState, order: string[]): string {
   const event = getEvent(run.event!.id);
   for (const id of [...order, ...event.choices.map((choice) => choice.id)]) {
     const choice = event.choices.find((candidate) => candidate.id === id);
