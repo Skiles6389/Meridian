@@ -141,6 +141,18 @@ function syncAudio() {
 let toastTimer = 0;
 let lastScreen = "";
 let busy = false;
+/** A rotation or resize that arrived while an animation held the screen, to lay out again once it lets go. */
+let staleLayout = false;
+
+/** Holds input while an animation plays. The page carries the mark so tests can wait for it to clear. */
+function hold(on: boolean) {
+  busy = on;
+  document.documentElement.toggleAttribute("data-busy", on);
+  if (!on && staleLayout) {
+    staleLayout = false;
+    draw();
+  }
+}
 let suppressClick = false;
 let pointer = { x: 0, y: 0 };
 
@@ -319,7 +331,7 @@ async function combatAction(perform: () => ActionResult | void, opts: ActionOpts
     draw();
     return;
   }
-  busy = true;
+  hold(true);
   setSpeed(1);
   app.armed = null;
   aim(null, null, false);
@@ -407,9 +419,13 @@ async function combatAction(perform: () => ActionResult | void, opts: ActionOpts
       }
     }
   } finally {
-    busy = false;
+    // If an effect threw, the result screen must still come up rather than leave the last frame of the fight on show.
+    const stuck = app.frozen !== null;
+    app.frozen = null;
     document.body.classList.remove("busy");
     setSpeed(1);
+    hold(false);
+    if (stuck) draw();
   }
 }
 
@@ -829,7 +845,7 @@ async function flyTo(nodeId: string) {
   if (run.screen === "map" && reachable(run).some((node) => node.id === nodeId) && !reduced()) {
     const node = root!.querySelector<HTMLElement>(`.node[data-arg="${nodeId}"]`);
     const marker = root!.querySelector<HTMLElement>(".you-marker");
-    busy = true;
+    hold(true);
     sfx("travel");
     try {
       node?.classList.add("bound");
@@ -849,7 +865,7 @@ async function flyTo(nodeId: string) {
         await wait(540);
       } else await wait(320);
     } finally {
-      busy = false;
+      hold(false);
     }
   }
   const result = enterNode(run, app.meta, nodeId);
@@ -873,13 +889,13 @@ async function enterFight(fromMap: boolean) {
   flipHand(new Map(), true);
   const boss = combat.enemies.find((enemy) => enemy.boss);
   if (boss && combat.turn === 1) {
-    busy = true;
+    hold(true);
     try {
       await wait(300);
       sfx("boss");
       await banner(boss.name, boss.epithet, "boss");
     } finally {
-      busy = false;
+      hold(false);
     }
   } else if (combat.rewardMode === "elite" && combat.turn === 1) void banner("Elite contact", combat.encounterName, "short elite");
 }
@@ -929,6 +945,8 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (busy || !app.run || app.view !== "run" || app.run.screen !== "combat" || app.modal) return;
+    // Nothing is open while an animation holds the screen, and redrawing under it would jump the fight to its end state.
+    if (busy) return;
   if (tag === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
   if (event.key === "e" || event.key === "E" || event.key === "Enter") {
     finishTurn();
@@ -950,7 +968,8 @@ let resizeTimer = 0;
 window.addEventListener("resize", () => {
   window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
-    if (!busy && !drag) draw();
+    if (busy) staleLayout = true;
+    else if (!drag) draw();
   }, 140);
 });
 

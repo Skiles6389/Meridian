@@ -75,7 +75,8 @@ function refusedStep(run: RunState, rng: RNG): Step | null {
   return null;
 }
 
-function choose(run: RunState, legal: Step[], rng: RNG, style: Style): Step {
+/** Picks the next step for a play style. */
+export function choose(run: RunState, legal: Step[], rng: RNG, style: Style): Step {
   if (style !== "chaos" && run.screen === "combat" && run.combat) {
     const plan = planTurn(run, WEIGHTS, 4);
     const next = plan[0];
@@ -95,7 +96,7 @@ function choose(run: RunState, legal: Step[], rng: RNG, style: Style): Step {
   return rng.pick(pool);
 }
 
-function note(cover: Coverage, run: RunState, step: Step) {
+export function note(cover: Coverage, run: RunState, step: Step) {
   cover.screens.add(run.screen);
   cover.steps.add(step.t);
   if (step.t === "play" && run.combat) cover.cards.add(run.combat.hand[step.index].id);
