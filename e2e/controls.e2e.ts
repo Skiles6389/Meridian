@@ -1,18 +1,64 @@
 /*
- * The controls, one regression at a time: what the game does when the player presses things, or turns
- * the phone, while an animation is holding the screen.
+ * The controls, one regression at a time: taps that must read a card before they play it, a second tap
+ * that must not be swallowed, and what the game does when the player presses things, or turns the
+ * phone, while an animation is holding the screen.
  */
 
 import { expect, test, type Page } from "@playwright/test";
-import { DESKTOP, LANDSCAPE, PLAIN_BROWSER, PORTRAIT, Pilot, screenUse } from "./pilot";
+import { readFileSync } from "node:fs";
+import { DESKTOP, LANDSCAPE, META_KEY, PLAIN_BROWSER, PORTRAIT, Pilot, RUN_KEY, here, screenUse } from "./pilot";
 import { table } from "./table";
+
+const OLD = JSON.parse(readFileSync(here("../tests/fixtures/old-saves.json"), "utf8")) as Record<string, { run: string; meta: string }>;
 
 test.use(PLAIN_BROWSER);
 
 const held = (page: Page) => page.evaluate(() => document.documentElement.hasAttribute("data-busy"));
+const handSize = (page: Page) => page.locator(".hand .slot").count();
 
 test.describe("on a phone, held upright", () => {
   test.use(screenUse(PORTRAIT, 1));
+
+  test("the first tap on a card reads it and the second plays it", async ({ page }, info) => {
+    // Safari reports the click that follows a tap as a mouse click; the game used to play the card on the first tap there.
+    const pilot = new Pilot(page, info, { warp: 20, touch: true, webgl: false });
+    await pilot.open(table(["flarePop", "gunBurst", "snapTurn", "armorCheck"]));
+    await pilot.resume();
+    await pilot.press('.hand .slot[data-slot="0"] .card');
+    await expect(page.locator('.hand .slot[data-slot="0"].armed')).toBeVisible();
+    await expect(page.locator(".card-preview .card")).toBeVisible();
+    await expect(page.locator(".preview-hint")).toContainText(/tap/i);
+    expect(await handSize(page), "nothing was played by reading the card").toBe(4);
+    expect((await pilot.saved()).run).toEqual(JSON.parse(JSON.stringify(pilot.run)));
+    // Tapping somewhere else puts it down again.
+    await page.touchscreen.tap(195, 120);
+    await expect(page.locator(".hand .slot.armed")).toHaveCount(0);
+    expect(await handSize(page)).toBe(4);
+    // Read it again, then play it from the big copy.
+    await pilot.step({ t: "play", index: 0, target: null }, async () => {
+      await pilot.press('.hand .slot[data-slot="0"] .card');
+      await pilot.press(".card-preview .card");
+    });
+    expect(pilot.problems).toEqual([]);
+    expect(pilot.errors).toEqual([]);
+  });
+
+  test("a card on offer is read on the first tap and taken on the second", async ({ page }, info) => {
+    const save = Object.entries(OLD).find(([name, entry]) => name.endsWith("/ reward") && (JSON.parse(entry.run) as { reward: { cards: string[] | null } }).reward.cards?.length)![1];
+    const pilot = new Pilot(page, info, { warp: 20, touch: true, webgl: false });
+    await pilot.open({ raw: { [META_KEY]: save.meta, [RUN_KEY]: save.run } });
+    await pilot.resume();
+    const id = pilot.run!.reward!.cards![0];
+    const offer = `[data-act="take-card"][data-arg="${id}"]`;
+    const deck = pilot.run!.deck.length;
+    await pilot.press(offer);
+    await expect(page.locator(`${offer}.pick-armed`)).toBeVisible();
+    expect((await pilot.saved()).run!.deck.length, "one tap takes nothing").toBe(deck);
+    await pilot.step({ t: "take-card", id }, () => pilot.press(offer));
+    expect(pilot.run!.deck.length).toBe(deck + 1);
+    expect(pilot.problems).toEqual([]);
+    expect(pilot.errors).toEqual([]);
+  });
 
   test("turning the phone while the enemy is attacking lays the fight out again once they are done", async ({ page }, info) => {
     const pilot = new Pilot(page, info, { warp: 1, touch: true, webgl: false });

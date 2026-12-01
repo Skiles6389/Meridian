@@ -541,6 +541,13 @@ interface Drag {
 }
 let drag: Drag | null = null;
 
+/**
+ * What made the last press: a finger, a pen or a mouse. Safari reports the click that follows a tap as a
+ * mouse click, so the press itself is the only reliable word on whether a tap should read a card first.
+ */
+let pressedWith = "mouse";
+window.addEventListener("pointerdown", (event) => (pressedWith = event.pointerType || "mouse"), { capture: true, passive: true });
+
 root.addEventListener("pointerdown", (event) => {
   if (busy || event.button > 0) return;
   const card = (event.target as HTMLElement).closest<HTMLElement>(".hand .card");
@@ -639,7 +646,8 @@ function onClick(event: MouseEvent) {
   lastClick = target.getBoundingClientRect();
   let gained: "card" | "relic" | "heal" | null = null;
   unlockAudio();
-  const touch = (event as PointerEvent).pointerType === "touch" || (event as PointerEvent).pointerType === "pen";
+  // A click with no press behind it (Enter on a focused button) is not a tap.
+  const touch = event.detail !== 0 && (pressedWith === "touch" || pressedWith === "pen");
 
   if (act === "play" && app.run) {
     clickCard(Number(arg), touch);
@@ -937,6 +945,8 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape") {
+    // Nothing is open while an animation holds the screen, and redrawing under it would jump the fight to its end state.
+    if (busy) return;
     app.modal = null;
     app.relicId = null;
     app.armed = null;
@@ -945,8 +955,6 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (busy || !app.run || app.view !== "run" || app.run.screen !== "combat" || app.modal) return;
-    // Nothing is open while an animation holds the screen, and redrawing under it would jump the fight to its end state.
-    if (busy) return;
   if (tag === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
   if (event.key === "e" || event.key === "E" || event.key === "Enter") {
     finishTurn();
