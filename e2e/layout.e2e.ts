@@ -269,6 +269,9 @@ for (const screen of [PORTRAIT, TALL, LANDSCAPE, DESKTOP]) {
           await show(page, url, scene, screen.touch, safe);
           const dir = `${process.env.QA_SHOTS ?? "test-results/layout"}/${info.project.name}/${screen.width}x${screen.height}${notched ? "-notched" : ""}`;
           mkdirSync(dir, { recursive: true });
+          // A headless browser only paints when asked: the first picture can catch a one-shot animation (the draw
+          // pile's bump) on the frame it started with, so one is taken and thrown away first.
+          await page.screenshot();
           await page.screenshot({ path: `${dir}/${scene.name.replace(/[^\w]+/g, "-")}.png` });
           const found = await page.evaluate(measure, { touch: screen.touch, safe });
           saveReport(`layout-${info.project.name}-${screen.width}x${screen.height}${notched ? "n" : ""}-${scene.name}`, found);
