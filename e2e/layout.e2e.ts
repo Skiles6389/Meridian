@@ -2,7 +2,7 @@
  * Every screen of the game at each size it is played at: two upright phones, a phone on its side
  * and a desktop window. Each screen is loaded as a sortie in progress and measured: nothing may hang
  * off the side, sit under something else, be too small to press, or have its words cut off.
- * A screenshot of each is kept under test-results/layout for looking at.
+ * A screenshot of each is kept under test-results/layout (or QA_SHOTS) for looking at.
  */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -267,7 +267,7 @@ for (const screen of [PORTRAIT, TALL, LANDSCAPE, DESKTOP]) {
         test(scene.name, async ({ page }, info) => {
           const url = info.project.metadata.url as string;
           await show(page, url, scene, screen.touch, safe);
-          const dir = `test-results/layout/${info.project.name}/${screen.width}x${screen.height}${notched ? "-notched" : ""}`;
+          const dir = `${process.env.QA_SHOTS ?? "test-results/layout"}/${info.project.name}/${screen.width}x${screen.height}${notched ? "-notched" : ""}`;
           mkdirSync(dir, { recursive: true });
           await page.screenshot({ path: `${dir}/${scene.name.replace(/[^\w]+/g, "-")}.png` });
           const found = await page.evaluate(measure, { touch: screen.touch, safe });
