@@ -4,7 +4,7 @@ import { getEncounter, spawnFighter } from "./enemies";
 import type { EncounterDef } from "./enemies";
 import { RNG } from "./rng";
 import { freshStatus } from "./types";
-import type { CardDef, CardInst, Effect, Fighter, Plan, RunState, Status } from "./types";
+import type { CardDef, CardInst, Effect, Fighter, Move, Plan, RunState, Status } from "./types";
 
 export interface ActionResult {
   ok: boolean;
@@ -57,6 +57,8 @@ const FULL_SPECIALS = new Set([
 ]);
 
 export const PLATING_CAP = 30;
+/** Armor an enemy can weld on mid-fight tops out here, so a Gun Burst (6) always still bites and no fight can become unwinnable. */
+export const ENEMY_ARMOR_CAP = 5;
 
 export function livingEnemies(run: RunState): Fighter[] {
   return run.combat?.enemies.filter((enemy) => enemy.hp > 0) ?? [];
@@ -593,6 +595,11 @@ function strikePlayer(run: RunState, enemy: Fighter, hits: number[]) {
 }
 
 function performMove(run: RunState, enemy: Fighter) {
+/** How much Armor a move really adds: an enemy can only weld itself up to the cap. */
+function armorGain(enemy: Fighter, move: Move): number {
+  return Math.max(0, Math.min(move.armor, ENEMY_ARMOR_CAP - enemy.status.armor));
+}
+
   const move = currentMove(enemy);
   advanceMove(enemy);
   const kind: Plan["kind"] = move.hits > 0 && move.damage > 0 ? "attack" : move.shield > 0 ? "defend" : move.thrust || move.armor || move.heal ? "buff" : "debuff";
@@ -637,10 +644,11 @@ function performMove(run: RunState, enemy: Fighter) {
     fx(run, { t: "status", who: enemy.uid, k: "thrust", n: move.thrust });
     bits.push(`Thrust +${move.thrust}`);
   }
-  if (move.armor) {
-    enemy.status.armor += move.armor;
-    fx(run, { t: "status", who: enemy.uid, k: "armor", n: move.armor });
-    bits.push(`Armor +${move.armor}`);
+  const armor = armorGain(enemy, move);
+  if (armor) {
+    enemy.status.armor += armor;
+    fx(run, { t: "status", who: enemy.uid, k: "armor", n: armor });
+    bits.push(`Armor +${armor}`);
   }
   if (move.hits > 0 && move.damage > 0 && run.combat!.outcome === "fight") {
     const per = move.damage + enemy.status.thrust + enemy.bonusDamage;
@@ -936,7 +944,8 @@ export function enemyPlan(run: RunState, enemy: Fighter): Plan {
   if (move.suppress) tags.push("Suppress");
   if (move.stat) tags.push(`Static ${move.stat}`);
   if (move.thrust) tags.push(`Thrust +${move.thrust}`);
-  if (move.armor) tags.push(`Armor +${move.armor}`);
+  const welded = armorGain(twin, move);
+  if (welded) tags.push(`Armor +${welded}`);
   if (twin.boss === "eule" && twin.phase === 2) tags.push("Burn 1");
   let amounts: number[] = [];
   if (move.hits > 0 && move.damage > 0) {
