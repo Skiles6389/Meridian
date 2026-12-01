@@ -97,7 +97,8 @@ test.describe("storage that misbehaves", () => {
     await expect(page.locator('[data-act="continue"]')).toHaveCount(0);
     await pilot.press('[data-act="records"]');
     await expect(page.locator(".paper-screen")).toBeVisible();
-    await pilot.press('[data-act="title"]');
+    await expect(page.locator(".records-panel")).toContainText(String(JSON.parse(old.meta).stats.runs));
+    await pilot.press('[data-act="back"]');
     await pilot.launch("kite", 4);
     await pilot.fly("survivor", 4, 12);
     expect((await pilot.saved()).meta!.stats.runs).toBeGreaterThanOrEqual(JSON.parse(old.meta).stats.runs);
