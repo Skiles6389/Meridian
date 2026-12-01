@@ -785,7 +785,7 @@ export const CARDS: CardDef[] = [
     pool: "lattice",
     target: "none",
     exhaust: true,
-    text: "Take 2 damage. Gain 2 Energy. Exhaust.",
+    text: "Lose 2 HP. Gain 2 Energy. Exhaust.",
     effects: [{ k: "lose", n: 2 }, { k: "energy", n: 2 }],
   }),
   c({

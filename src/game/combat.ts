@@ -457,7 +457,8 @@ function resolveEffect(run: RunState, rng: RNG, effect: Effect, foe: Fighter | n
     notes.push("system online");
     return;
   }
-  const targets = effect.aoe ? livingEnemies(run) : foe ? [foe] : [];
+  // A status never lands on a jet the same card has just shot down.
+  const targets = effect.aoe ? livingEnemies(run) : foe && foe.hp > 0 ? [foe] : [];
   if (effect.k === "burn") {
     for (const target of targets) {
       target.status.burn += amount;
@@ -594,12 +595,12 @@ function strikePlayer(run: RunState, enemy: Fighter, hits: number[]) {
   return suffered;
 }
 
-function performMove(run: RunState, enemy: Fighter) {
 /** How much Armor a move really adds: an enemy can only weld itself up to the cap. */
 function armorGain(enemy: Fighter, move: Move): number {
   return Math.max(0, Math.min(move.armor, ENEMY_ARMOR_CAP - enemy.status.armor));
 }
 
+function performMove(run: RunState, enemy: Fighter) {
   const move = currentMove(enemy);
   advanceMove(enemy);
   const kind: Plan["kind"] = move.hits > 0 && move.damage > 0 ? "attack" : move.shield > 0 ? "defend" : move.thrust || move.armor || move.heal ? "buff" : "debuff";
@@ -843,6 +844,8 @@ export function performPlayCard(run: RunState, handIndex: number, targetUid: num
   }
   const rng = rngOf(run);
   combat.energy -= cost;
+  // The card leaves the hand as it is played, so its own draws are not crowded out by it.
+  combat.hand.splice(handIndex, 1);
   combat.cardsThisTurn += 1;
   if (def.type === "attack") {
     combat.attacksThisTurn += 1;
@@ -871,7 +874,6 @@ export function performPlayCard(run: RunState, handIndex: number, targetUid: num
       if (gained) notes.push("heal 1");
     }
   }
-  combat.hand.splice(handIndex, 1);
   if (def.exhaust || def.type === "system" || def.effects.some((effect) => effect.k === "power")) {
     combat.exhaustPile.push(inst);
   } else {
