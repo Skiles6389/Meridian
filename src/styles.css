@@ -719,6 +719,7 @@ button {
 }
 
 .relic {
+  position: relative;
   flex: none;
   width: 36px;
   height: 36px;
@@ -2778,7 +2779,7 @@ button.card {
   box-shadow: 0 0 0 0.1em var(--frame-hi);
   font-family: var(--cond);
   font-weight: 700;
-  font-size: 0.82em;
+  font-size: max(0.82em, 8.5px);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--frame-hi);
@@ -5582,9 +5583,22 @@ div.loot > span {
     height: 18px;
   }
 
+  .hud-relics {
+    gap: 12px;
+    padding: 6px 8px;
+  }
+
   .relic {
     width: 28px;
     height: 28px;
+  }
+
+  /* A medal stays small; the place a thumb can land on it does not. */
+  .relic::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
   }
 
   .relic-ico {
@@ -5597,13 +5611,30 @@ div.loot > span {
   }
 
   .hud-btn {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
   }
 
   .hud-btn .ico {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .tabs {
+    gap: 3px;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 4px;
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
+  }
+
+  .diff-mode {
+    min-height: 44px;
   }
 
   .hud-btn[data-act="how"],
@@ -5632,8 +5663,8 @@ div.loot > span {
   .log-toggle {
     top: 6px;
     left: 6px;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
   }
 
   .threat-tag {
@@ -5761,8 +5792,8 @@ div.loot > span {
   }
 
   .pile {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
   }
 
   .pile .ico {
@@ -6088,8 +6119,8 @@ div.loot > span {
   }
 
   .pile {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
   }
 
   .contact-tag {
