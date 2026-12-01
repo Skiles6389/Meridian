@@ -6,9 +6,10 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { META_KEY, RUN_KEY, freshMeta, loadMeta, loadRun, saveMeta, saveRun } from "../src/game/meta";
+import { META_KEY, RUN_KEY, freshMeta, loadMeta, loadRun, playable, saveMeta, saveRun } from "../src/game/meta";
 import { RNG } from "../src/game/rng";
 import { createRun } from "../src/game/run";
+import type { RunState } from "../src/game/types";
 import { choose } from "../tools/qa/fuzz";
 import { checkMeta, checkProgress, checkRun } from "../tools/qa/invariants";
 import { applyStep, describeStep, legalSteps } from "../tools/qa/steps";
@@ -115,6 +116,84 @@ describe("a save that cannot be read", () => {
       localStorage.setItem(RUN_KEY, text);
       expect(loadRun()).toBeNull();
       expect(loadMeta()).toEqual(freshMeta());
+    });
+  }
+});
+
+describe("a save that names something this build does not have", () => {
+  const good = () => JSON.parse(Object.values(OLD).find((entry) => (JSON.parse(entry.run) as RunState).screen === "combat")!.run) as RunState;
+  const shop = () => JSON.parse(Object.values(OLD).find((entry) => (JSON.parse(entry.run) as RunState).screen === "shop")!.run) as RunState;
+  const reward = () => JSON.parse(Object.values(OLD).find((entry) => (JSON.parse(entry.run) as RunState).reward?.cards?.length)!.run) as RunState;
+
+  it("is playable as it stands", () => {
+    for (const run of [good(), shop(), reward()]) expect(playable(run)).toBe(true);
+  });
+
+  const spoiled: Record<string, () => RunState> = {
+    "a card in the deck": () => {
+      const run = good();
+      run.deck[0].id = "railgun9000";
+      return run;
+    },
+    "a card in the hand": () => {
+      const run = good();
+      run.combat!.hand[0].id = "railgun9000";
+      return run;
+    },
+    "a card in the draw pile": () => {
+      const run = good();
+      run.combat!.draw.push({ uid: 99999, id: "railgun9000" });
+      return run;
+    },
+    "a system left running": () => {
+      const run = good();
+      run.combat!.powers.push("railgun9000");
+      return run;
+    },
+    "a relic": () => {
+      const run = good();
+      run.relics.push("luckyAnvil");
+      return run;
+    },
+    "a jet": () => {
+      const run = good();
+      (run as { jet: string }).jet = "zeppelin";
+      return run;
+    },
+    "an enemy in the fight": () => {
+      const run = good();
+      run.combat!.enemies[0].defId = "ufo";
+      return run;
+    },
+    "an encounter still ahead on the chart": () => {
+      const run = good();
+      run.map.nodes.find((node) => node.encounterId)!.encounterId = "a9-void";
+      return run;
+    },
+    "a card on the depot's table": () => {
+      const run = shop();
+      run.shop!.cards[0].id = "railgun9000";
+      return run;
+    },
+    "a card on offer as a reward": () => {
+      const run = reward();
+      run.reward!.cards![0] = "railgun9000";
+      return run;
+    },
+    "a deck that is not a list": () => {
+      const run = good();
+      (run as unknown as { deck: unknown }).deck = { 0: "gunBurst" };
+      return run;
+    },
+  };
+
+  for (const [what, make] of Object.entries(spoiled)) {
+    it(`${what}: the sortie is not offered, the pilot record is kept, and nothing is thrown`, () => {
+      localStorage.setItem(META_KEY, Object.values(OLD).at(-1)!.meta);
+      const record = loadMeta();
+      localStorage.setItem(RUN_KEY, JSON.stringify(make()));
+      expect(loadRun()).toBeNull();
+      expect(loadMeta()).toEqual(record);
     });
   }
 });

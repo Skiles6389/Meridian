@@ -1,6 +1,10 @@
+import { getCard } from "./cards";
 import { clampDifficulty, highestUnlocked, NORMAL } from "./difficulty";
 import { getEncounter, getEnemy } from "./enemies";
 import type { FoeSpawn } from "./enemies";
+import { getEvent } from "./events";
+import { JETS } from "./jets";
+import { getRelic } from "./relics";
 import type { JetId, Meta, MetaStats, RunState } from "./types";
 
 // Keys keep the game's original name so saves made before the rename still load.
@@ -129,12 +133,48 @@ export function migrateRun(run: RunState): RunState {
   return run;
 }
 
+/**
+ * Whether this build has every jet, card, relic, enemy and event a saved sortie names. A sortie
+ * saved by a newer build (or damaged) may name one it does not, and playing it would stop the game
+ * dead the moment that card is drawn; such a save is left alone instead. Throws on a save too
+ * broken to walk at all, which `loadRun` treats the same way.
+ */
+export function playable(run: RunState): boolean {
+  const combat = run.combat;
+  const piles = combat ? [combat.hand, combat.draw, combat.discard, combat.played, combat.exhaustPile] : [];
+  const cards = [
+    ...[run.deck, ...piles].flatMap((pile) => (pile ?? []).map((card) => card.id)),
+    ...(combat?.powers ?? []),
+    ...(run.reward?.cards ?? []),
+    ...(run.shop?.cards ?? []).map((offer) => offer.id),
+  ];
+  const relics = [...run.relics, ...(run.reward?.relic ? [run.reward.relic] : []), ...(run.shop?.relics ?? []).map((offer) => offer.id)];
+  try {
+    if (!JETS[run.jet]) return false;
+    cards.forEach(getCard);
+    relics.forEach(getRelic);
+    if (combat) {
+      getEncounter(combat.encounterId);
+      for (const fighter of combat.enemies) getEnemy(fighter.defId);
+    }
+    for (const node of run.map.nodes) {
+      if (node.encounterId) getEncounter(node.encounterId);
+      if (node.eventId) getEvent(node.eventId);
+    }
+    if (run.event) getEvent(run.event.id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadRun(): RunState | null {
   const raw = storage()?.getItem(RUN_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as RunState;
     if (parsed.version !== 1 || !parsed.deck || !parsed.map) return null;
+    if (!playable(parsed)) return null;
     return migrateRun(parsed);
   } catch {
     return null;

@@ -87,6 +87,24 @@ test.describe("storage that misbehaves", () => {
     });
   }
 
+  test("a sortie saved with a card this build does not have is set aside, the pilot record is kept, and a new sortie can be flown", async ({ page }, info) => {
+    const old = Object.values(OLD).find((entry) => JSON.parse(entry.run).screen === "combat")!;
+    const run = JSON.parse(old.run);
+    run.combat.hand[0].id = "railgun9000";
+    const pilot = new Pilot(page, info, { warp: WARP, hands: 3, touch: true, webgl: false, plain: true });
+    await pilot.open({ raw: { [META_KEY]: old.meta, [RUN_KEY]: JSON.stringify(run) } });
+    expect(pilot.run).toBeNull();
+    await expect(page.locator('[data-act="continue"]')).toHaveCount(0);
+    await pilot.press('[data-act="records"]');
+    await expect(page.locator(".paper-screen")).toBeVisible();
+    await pilot.press('[data-act="title"]');
+    await pilot.launch("kite", 4);
+    await pilot.fly("survivor", 4, 12);
+    expect((await pilot.saved()).meta!.stats.runs).toBeGreaterThanOrEqual(JSON.parse(old.meta).stats.runs);
+    expect(pilot.problems).toEqual([]);
+    expect(pilot.errors).toEqual([]);
+  });
+
   test("a browser that refuses to store anything can still be played in", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
