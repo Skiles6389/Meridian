@@ -197,7 +197,9 @@ async function aim(selector: string): Promise<Spot | string> {
   if (pane) {
     const view = pane === page ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : pane.getBoundingClientRect();
     const mid = box.top + box.height / 2;
-    if (mid < view.top + 8 || mid > Math.min(view.bottom, window.innerHeight) - 8) {
+    // Out of sight, or under a bar that rides over the list: either way a player scrolls it into the clear.
+    const under = document.elementFromPoint(box.left + box.width / 2, mid);
+    if (mid < view.top + 8 || mid > Math.min(view.bottom, window.innerHeight) - 8 || !under || !el.contains(under)) {
       pane.scrollTop += mid - (view.top + Math.min(view.bottom, window.innerHeight)) / 2;
       await frame();
     }
