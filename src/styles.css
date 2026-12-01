@@ -25,6 +25,12 @@
   --burden: #5a3473;
   --burden-hi: #a676c8;
   --hud: 58px;
+  /* The notch, rounded corners and home bar. Everything pressable or readable stays inside them. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --vw: calc(100vw - var(--safe-l) - var(--safe-r));
   --display: "Saira Stencil One", "Barlow Condensed", sans-serif;
   --cond: "Barlow Condensed", "Barlow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
@@ -64,12 +70,22 @@ button {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
 
 .shell[data-screen="combat"],
 .shell[data-screen="map"] {
   height: 100dvh;
   overflow: hidden;
+}
+
+/* The fight runs to the glass; its stage and tray step in from the edges themselves. */
+.shell[data-screen="combat"] {
+  padding: var(--safe-t) 0 0;
+}
+
+.shell[data-screen="combat"] .hud {
+  margin: calc(-1 * var(--safe-t)) 0 0;
 }
 
 .screen-body {
@@ -600,8 +616,9 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
-  height: var(--hud);
-  padding: 0 14px;
+  height: calc(var(--hud) + var(--safe-t));
+  margin: calc(-1 * var(--safe-t)) calc(-1 * var(--safe-r)) 0 calc(-1 * var(--safe-l));
+  padding: var(--safe-t) calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));
   background: linear-gradient(180deg, rgba(28, 38, 48, 0.97), rgba(13, 19, 26, 0.97));
   box-shadow: 0 2px 0 var(--brass-lo), 0 3px 0 rgba(0, 0, 0, 0.6), 0 10px 24px rgba(0, 0, 0, 0.45);
   flex: none;
@@ -814,14 +831,14 @@ button {
 
 .relic-pop {
   position: fixed;
-  top: calc(var(--hud) + 8px);
+  top: calc(var(--hud) + var(--safe-t) + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
   display: flex;
   gap: 12px;
   align-items: center;
-  width: min(440px, 92vw);
+  width: min(440px, calc(var(--vw) * 0.92));
   padding: 12px 16px;
   border-radius: 10px;
   background: linear-gradient(180deg, #24313d, #141c24);
@@ -866,14 +883,14 @@ button {
 .notice {
   position: fixed;
   z-index: 55;
-  top: calc(var(--hud) + 10px);
+  top: calc(var(--hud) + var(--safe-t) + 10px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  max-width: min(560px, 92vw);
+  max-width: min(560px, calc(var(--vw) * 0.92));
   padding: 10px 22px;
   border: none;
   border-radius: 8px;
@@ -904,7 +921,7 @@ button {
   position: fixed;
   z-index: 90;
   left: 50%;
-  top: calc(var(--hud) + 64px);
+  top: calc(var(--hud) + var(--safe-t) + 64px);
   transform: translateX(-50%);
   padding: 10px 20px;
   border-radius: 8px;
@@ -1357,7 +1374,7 @@ button {
 .title-screen {
   position: relative;
   flex: 1;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--safe-t) - var(--safe-b));
   display: flex;
   align-items: center;
   padding: 5vh clamp(22px, 6.5vw, 110px);
@@ -1568,7 +1585,7 @@ button {
   .title-screen {
     align-items: flex-end;
     justify-content: center;
-    padding: 20px clamp(18px, 6vw, 60px) max(22px, env(safe-area-inset-bottom));
+    padding: 20px clamp(18px, 6vw, 60px) 22px;
   }
 
   .title-copy {
@@ -1652,7 +1669,7 @@ button {
 .hangar-screen {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--safe-t) - var(--safe-b));
   padding-bottom: 18px;
 }
 
@@ -2107,13 +2124,13 @@ button {
 .paper-screen {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--safe-t) - var(--safe-b));
   padding-bottom: 30px;
 }
 
 .records-panel,
 .how-panel {
-  width: min(880px, calc(100vw - 28px));
+  width: min(880px, calc(var(--vw) - 28px));
   margin: 14px auto 0;
 }
 
@@ -2578,7 +2595,7 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: min(620px, calc(100vw - 24px));
+  width: min(620px, calc(var(--vw) - 24px));
   padding: 12px 16px;
   background: linear-gradient(180deg, #f6ecd6, #e4d4b0);
   color: #2f2418;
@@ -2888,7 +2905,10 @@ button.card {
  */
 .stage {
   position: absolute;
-  inset: 0 0 var(--tray-h, 190px) 0;
+  inset: 0 0 calc(var(--tray-h, 190px) + var(--safe-b)) 0;
+  /* A clear border, so the jets and their bars sit between the notch and the far corner. */
+  border: 0 solid transparent;
+  border-width: 0 var(--safe-r) 0 var(--safe-l);
   container-type: size;
   --u: min(1cqw, 1.8cqh);
 }
@@ -3887,7 +3907,10 @@ button.card {
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--tray-h);
+  height: calc(var(--tray-h) + var(--safe-b));
+  border: 0 solid transparent;
+  border-width: 0 var(--safe-r) var(--safe-b) var(--safe-l);
+  background-origin: border-box;
   z-index: 10;
   pointer-events: none;
   background: linear-gradient(180deg, transparent, rgba(5, 8, 12, 0.55) 45%, rgba(5, 8, 12, 0.8));
@@ -4226,6 +4249,7 @@ body.busy .end-turn {
   position: absolute;
   left: 8px;
   bottom: calc(var(--tray-h) + 6px);
+  margin: 0 0 var(--safe-b) var(--safe-l);
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -4284,6 +4308,7 @@ body.busy .end-turn {
 .log-toggle {
   position: absolute;
   left: 14px;
+  margin-left: var(--safe-l);
   top: 12px;
   width: 38px;
   height: 38px;
@@ -4310,6 +4335,7 @@ body.busy .end-turn {
 .log-panel {
   position: absolute;
   left: 14px;
+  margin-left: var(--safe-l);
   top: 58px;
   width: min(340px, 80vw);
   max-height: 46%;
@@ -4334,7 +4360,7 @@ body.busy .end-turn {
 .aim-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--tray-h) + 8px);
+  bottom: calc(var(--tray-h) + var(--safe-b) + 8px);
   transform: translateX(-50%);
   padding: 5px 16px;
   border-radius: 16px;
@@ -5266,7 +5292,7 @@ div.loot > span {
   z-index: 70;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
   background: rgba(3, 5, 8, 0.72);
   backdrop-filter: blur(3px);
   animation: fade 0.2s ease-out;
@@ -5280,7 +5306,7 @@ div.loot > span {
 
 .modal-card {
   width: min(1040px, 100%);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b));
   display: flex;
   flex-direction: column;
 }
@@ -5530,7 +5556,7 @@ div.loot > span {
 
   .hud {
     gap: 8px;
-    padding: 0 8px;
+    padding: var(--safe-t) calc(8px + var(--safe-r)) 0 calc(8px + var(--safe-l));
   }
 
   .hud-name {
@@ -5925,11 +5951,11 @@ div.loot > span {
   }
 
   .pick-row .card {
-    --cw: min(112px, calc((100vw - 76px) / 3));
+    --cw: min(112px, calc((var(--vw) - 76px) / 3));
   }
 
   .ware .card {
-    --cw: min(110px, calc((100vw - 52px) / 3));
+    --cw: min(110px, calc((var(--vw) - 52px) / 3));
   }
 
   .shop-table {
@@ -5980,7 +6006,7 @@ div.loot > span {
 @media (max-width: 720px), (max-height: 560px) {
   .launch-row {
     position: sticky;
-    bottom: 8px;
+    bottom: calc(8px + var(--safe-b));
     z-index: 5;
     margin: 4px -6px -6px;
     padding: 10px;

@@ -33,6 +33,37 @@ function viewport(): { w: number; h: number } {
   return { w: window.innerWidth, h: window.innerHeight };
 }
 
+interface Insets {
+  t: number;
+  r: number;
+  b: number;
+  l: number;
+}
+
+let insets: Insets | null = null;
+if (typeof window !== "undefined") window.addEventListener("resize", () => (insets = null));
+
+/** The notch, rounded corners and home bar, as the stylesheet has them in --safe-*. */
+function safeInsets(): Insets {
+  if (typeof document === "undefined") return { t: 0, r: 0, b: 0, l: 0 };
+  if (insets) return insets;
+  const probe = document.createElement("i");
+  probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:var(--safe-t,0px) var(--safe-r,0px) var(--safe-b,0px) var(--safe-l,0px)";
+  document.documentElement.append(probe);
+  const style = getComputedStyle(probe);
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  insets = { t: px(style.paddingTop), r: px(style.paddingRight), b: px(style.paddingBottom), l: px(style.paddingLeft) };
+  probe.remove();
+  return insets;
+}
+
+/** The part of the window the interface is laid out in. */
+function safeViewport(): { w: number; h: number } {
+  const { w, h } = viewport();
+  const { t, r, b, l } = safeInsets();
+  return { w: w - l - r, h: h - t - b };
+}
+
 export function isCompact(): boolean {
   const { w, h } = viewport();
   return w <= 720 || h <= 560;
@@ -403,8 +434,8 @@ const COASTS: Record<number, string> = {
 
 function mapScreen(app: AppState): string {
   const run = app.run!;
-  const { w: vw } = viewport();
-  const compact = vw <= 720;
+  const { w: vw } = safeViewport();
+  const compact = viewport().w <= 720;
   const width = Math.round(Math.min(760, vw - (compact ? 16 : 320)));
   const rowGap = compact ? 128 : 146;
   const top = compact ? 150 : 170;
@@ -624,7 +655,7 @@ export interface HandLayout {
 const HAND_GAP = 4;
 
 export function handLayout(n: number): HandLayout {
-  const { w: vw, h: vh } = viewport();
+  const { w: vw, h: vh } = safeViewport();
   const shape = phoneShape();
   if (!shape) {
     const cw = vw < 1100 ? 150 : 170;
