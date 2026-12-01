@@ -149,7 +149,7 @@ export const RELICS: RelicDef[] = [
     name: "Third Detent",
     kind: "buff",
     price: 146,
-    text: "On turns 3, 6, and 9, gain 1 extra Energy.",
+    text: "Every third turn (3, 6, 9, …), gain 1 extra Energy.",
   },
   {
     id: "busTie",
@@ -198,7 +198,7 @@ export const RELICS: RelicDef[] = [
     name: "Warped Intake",
     kind: "curse",
     price: 0,
-    text: "Curse. Gain 1 Energy each turn. At the start of your turn, take 1 damage.",
+    text: "Curse. Gain 1 Energy each turn. Lose 1 HP at the start of each of your turns.",
   },
   {
     id: "leadBallast",

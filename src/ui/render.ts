@@ -867,8 +867,8 @@ function shop(app: AppState): string {
             ${icon("heart")}<span><b>${state.healSold ? "Repaired" : `Repair +${state.healAmount} HP`}</b><small>${run.hp >= run.maxHp ? "Airframe is whole" : "Patch the airframe"}</small></span>
             <span class="price ${run.gold < state.healPrice ? "poor" : ""}">${icon("coin")}${state.healPrice}</span>
           </button>
-          <button class="service" data-act="open-remove">
-            ${icon("discard")}<span><b>Remove a card</b><small>Lighten the deck</small></span>
+          <button class="service" data-act="open-remove" ${run.gold < removeCost || run.deck.length <= 1 ? "disabled" : ""}>
+            ${icon("discard")}<span><b>Remove a card</b><small>${run.deck.length <= 1 ? "The deck cannot go empty" : "Lighten the deck"}</small></span>
             <span class="price ${run.gold < removeCost ? "poor" : ""}">${icon("coin")}${removeCost}</span>
           </button>
         </div>

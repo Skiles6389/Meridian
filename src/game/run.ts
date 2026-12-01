@@ -386,6 +386,7 @@ export function buyShopHeal(run: RunState): ActionResult {
 export function openRemoval(run: RunState): ActionResult {
   if (!run.shop) return { ok: false, message: "No depot open." };
   if (run.deck.length <= 1) return { ok: false, message: "The deck cannot go empty." };
+  if (run.gold < removalCost(run)) return { ok: false, message: "Not enough gold." };
   run.remove = { price: removalCost(run), next: "shop", goldOnRemove: 0 };
   run.screen = "remove";
   return { ok: true };
