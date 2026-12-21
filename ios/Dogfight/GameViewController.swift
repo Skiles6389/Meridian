@@ -5,6 +5,13 @@ import WebKit
 final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
   private var webView: WKWebView!
   private let schemeHandler = LocalAssetSchemeHandler()
+  private var studioBootOverlay: UIView?
+  private var studioBootDismissed = false
+
+  private static let studioLogoMaxWidth: CGFloat = 240
+  private static let studioLogoAspect: CGFloat = 1220.0 / 1440.0
+  private static let studioBootHold: TimeInterval = 1.2
+  private static let studioBootFade: TimeInterval = 0.3
 
   override var prefersStatusBarHidden: Bool { true }
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
@@ -12,8 +19,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor(red: 0.039, green: 0.059, blue: 0.082, alpha: 1)
+    // Match LaunchScreen.storyboard so the studio logo handoff has no color flash.
+    view.backgroundColor = .black
     configureWebView()
+    installStudioBootOverlay()
     loadGame()
   }
 
@@ -79,6 +88,87 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
       webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
     ])
     self.webView = webView
+  }
+
+  /// Black + StudioLogo overlay matching LaunchScreen.storyboard for a seamless boot intro.
+  private func installStudioBootOverlay() {
+    let overlay = UIView()
+    overlay.backgroundColor = .black
+    overlay.isUserInteractionEnabled = true
+    overlay.translatesAutoresizingMaskIntoConstraints = false
+    overlay.accessibilityViewIsModal = true
+
+    let logo = UIImageView(image: UIImage(named: "StudioLogo"))
+    logo.contentMode = .scaleAspectFit
+    logo.translatesAutoresizingMaskIntoConstraints = false
+    logo.isAccessibilityElement = true
+    logo.accessibilityLabel = "CnG Productions"
+    overlay.addSubview(logo)
+
+    // On top of the WKWebView from the first frame while the game loads underneath.
+    view.addSubview(overlay)
+    view.bringSubviewToFront(overlay)
+
+    let preferredWidth = logo.widthAnchor.constraint(equalToConstant: Self.studioLogoMaxWidth)
+    preferredWidth.priority = .defaultHigh // 750 — yields to safe-area margins when needed
+
+    NSLayoutConstraint.activate([
+      overlay.topAnchor.constraint(equalTo: view.topAnchor),
+      overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+      logo.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+      logo.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+      logo.widthAnchor.constraint(lessThanOrEqualToConstant: Self.studioLogoMaxWidth),
+      preferredWidth,
+      logo.widthAnchor.constraint(
+        lessThanOrEqualTo: overlay.safeAreaLayoutGuide.widthAnchor,
+        constant: -48
+      ),
+      logo.heightAnchor.constraint(equalTo: logo.widthAnchor, multiplier: Self.studioLogoAspect),
+      logo.heightAnchor.constraint(
+        lessThanOrEqualTo: overlay.safeAreaLayoutGuide.heightAnchor,
+        constant: -48
+      ),
+      logo.leadingAnchor.constraint(
+        greaterThanOrEqualTo: overlay.safeAreaLayoutGuide.leadingAnchor,
+        constant: 24
+      ),
+      logo.trailingAnchor.constraint(
+        lessThanOrEqualTo: overlay.safeAreaLayoutGuide.trailingAnchor,
+        constant: -24
+      ),
+    ])
+
+    let tap = UITapGestureRecognizer(target: self, action: #selector(skipStudioBoot))
+    overlay.addGestureRecognizer(tap)
+    studioBootOverlay = overlay
+
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.studioBootHold) { [weak self] in
+      self?.dismissStudioBoot(animated: true)
+    }
+  }
+
+  @objc private func skipStudioBoot() {
+    dismissStudioBoot(animated: false)
+  }
+
+  private func dismissStudioBoot(animated: Bool) {
+    guard !studioBootDismissed, let overlay = studioBootOverlay else { return }
+    studioBootDismissed = true
+    studioBootOverlay = nil
+
+    let shouldFade = animated && !UIAccessibility.isReduceMotionEnabled
+    if shouldFade {
+      UIView.animate(
+        withDuration: Self.studioBootFade,
+        animations: { overlay.alpha = 0 },
+        completion: { _ in overlay.removeFromSuperview() }
+      )
+    } else {
+      overlay.removeFromSuperview()
+    }
   }
 
   private func loadGame() {
