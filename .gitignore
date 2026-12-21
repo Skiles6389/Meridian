@@ -7,3 +7,10 @@ sim-out
 tools/__pycache__
 test-results
 playwright-report
+
+# Synced Vite output inside the iOS wrapper (placeholder index.html stays tracked)
+ios/Dogfight/www/**
+!ios/Dogfight/www/.gitkeep
+!ios/Dogfight/www/index.html
+ios/**/*.xcuserstate
+ios/**/xcuserdata/
