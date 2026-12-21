@@ -27,7 +27,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     // Persistent store so localStorage (`meridian.meta.v1` / `meridian.run.v1`) survives launches.
     config.websiteDataStore = .default()
 
-    if #available(iOS 15.0, *) {
+    if #available(iOS 15.4, *) {
       config.preferences.isElementFullscreenEnabled = true
     }
 
