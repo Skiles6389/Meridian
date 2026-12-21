@@ -82,8 +82,14 @@ jobs:
       - name: Fetch & install App Store provisioning profile
         run: |
           set -euo pipefail
-          python3 << 'PY'
-          import base64, json, os, pathlib, subprocess, sys, time, urllib.parse, urllib.request
+          # Homebrew Python on macos-latest is PEP 668 externally-managed; install
+          # PyJWT/cryptography into a throwaway venv instead of pip --user.
+          python3 -m venv "$RUNNER_TEMP/asc-venv"
+          "$RUNNER_TEMP/asc-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/asc-venv/bin/python" -m pip install PyJWT cryptography
+          "$RUNNER_TEMP/asc-venv/bin/python" << 'PY'
+          import base64, json, os, pathlib, sys, time, urllib.parse, urllib.request
+          import jwt
 
           key_id = os.environ["ASC_KEY_ID"]
           issuer_id = os.environ["ASC_ISSUER_ID"]
@@ -91,16 +97,6 @@ jobs:
           if not key_p8.endswith("\n"):
               key_p8 += "\n"
           profile_name = os.environ["PROFILE_NAME"]
-
-          # PyJWT may be unavailable on the runner image; install if needed.
-          try:
-              import jwt  # PyJWT
-          except ImportError:
-              subprocess.check_call(
-                  [sys.executable, "-m", "pip", "install", "--user", "PyJWT", "cryptography"],
-                  stdout=subprocess.DEVNULL,
-              )
-              import jwt
 
           now = int(time.time())
           token = jwt.encode(
